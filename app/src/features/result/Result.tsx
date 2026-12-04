@@ -6,7 +6,9 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { Button, DISCLAIMER, Header, Screen, useToast } from '../../components/ui';
 import { saveImage } from '../../platform/image-saver';
+import { logMetric } from '../../platform/toss';
 import { useApp } from '../../state/AppState';
+import { maybeRequestReview } from '../../storage/review';
 
 const STATUS_TEXT: Record<CheckStatus, string> = { pass: '통과', warning: '확인 필요', fail: '실패', unsupported: '확인 불가' };
 
@@ -34,6 +36,9 @@ export function Result() {
     setSaving(false);
     if (res.ok) toast(res.via === 'browser-download' ? '다운로드를 시작했어요' : '사진을 저장했어요');
     else setSaveError(res.reason === 'unsupported' ? '현재 토스 앱 버전에서는 파일 저장을 지원하지 않아요. 토스 앱을 업데이트해 주세요.' : '저장하지 못했어요. 다시 시도해 주세요.');
+    if (!res.ok || res.via !== 'toss-file') return;
+    void logMetric('photo_saved');
+    void maybeRequestReview();
   };
 
   return (

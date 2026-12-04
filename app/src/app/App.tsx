@@ -1,5 +1,5 @@
 import { createHashRouter, Navigate, RouterProvider } from 'react-router-dom';
-import { ToastProvider } from '../components/ui';
+import { Button, Screen, ToastProvider } from '../components/ui';
 import { CropEditor } from '../features/crop-editor/CropEditor';
 import { CustomPresetEditor } from '../features/custom-presets/CustomPresetEditor';
 import { MyPresets } from '../features/custom-presets/MyPresets';
@@ -20,21 +20,37 @@ function HomeGate() {
   return onboarded ? <Home /> : <Navigate to="/welcome" replace />;
 }
 
+/** 화면 오류 때 내부 메시지 대신 안내를 보여 준다. */
+function CrashScreen() {
+  return (
+    <Screen>
+      <h1>화면을 불러오지 못했어요</h1>
+      <p>처음 화면에서 다시 열어 주세요.</p>
+      <Button onClick={() => { location.hash = '#/'; location.reload(); }}>처음 화면으로</Button>
+    </Screen>
+  );
+}
+
 // 해시 라우팅: 앱인토스는 dist 정적 파일을 그대로 열기 때문에 서버 경로 재작성에 기대지 않는다(사잇과 같은 방식)
 const router = createHashRouter([
-  { path: '/', element: <HomeGate /> },
-  { path: '/welcome', element: <Onboarding /> },
-  { path: '/presets', element: <PresetList /> },
-  { path: '/preset/:key', element: <PhotoSelect /> },
-  { path: '/edit', element: <CropEditor /> },
-  { path: '/export', element: <ExportSettings /> },
-  { path: '/result', element: <Result /> },
-  { path: '/my', element: <MyPresets /> },
-  { path: '/my/new', element: <CustomPresetEditor /> },
-  { path: '/my/edit/:id', element: <CustomPresetEditor /> },
-  { path: '/recent', element: <Recent /> },
-  { path: '/more', element: <More /> },
-  { path: '*', element: <Navigate to="/" replace /> },
+  {
+    errorElement: <CrashScreen />,
+    children: [
+      { path: '/', element: <HomeGate /> },
+      { path: '/welcome', element: <Onboarding /> },
+      { path: '/presets', element: <PresetList /> },
+      { path: '/preset/:key', element: <PhotoSelect /> },
+      { path: '/edit', element: <CropEditor /> },
+      { path: '/export', element: <ExportSettings /> },
+      { path: '/result', element: <Result /> },
+      { path: '/my', element: <MyPresets /> },
+      { path: '/my/new', element: <CustomPresetEditor /> },
+      { path: '/my/edit/:id', element: <CustomPresetEditor /> },
+      { path: '/recent', element: <Recent /> },
+      { path: '/more', element: <More /> },
+      { path: '*', element: <Navigate to="/" replace /> },
+    ],
+  },
 ]);
 
 export function App() {
