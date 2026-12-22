@@ -297,6 +297,11 @@
 }
 
 /* ── 규격 상세·사진 선택 ── */
+.spec-brief {
+  font-size: 14px;
+  color: var(--color-text-sub);
+}
+
 .spec-card {
   padding: var(--space-5);
   border-radius: var(--radius-card);

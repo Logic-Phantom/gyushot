@@ -25,6 +25,18 @@ describe('logMetric', () => {
   });
 });
 
+describe('중간 이벤트', () => {
+  it('사진 불러옴·변환 완료도 이름만 보낸다', async () => {
+    vi.stubGlobal('window', { ReactNativeWebView: {} });
+    await logMetric('photo_loaded');
+    await logMetric('photo_converted');
+    expect(log.mock.calls.map((c) => c[0])).toEqual([
+      { log_name: 'photo_loaded', log_type: 'event', params: {} },
+      { log_name: 'photo_converted', log_type: 'event', params: {} },
+    ]);
+  });
+});
+
 describe('리뷰 요청 제한', () => {
   const api = () => ({ supported: vi.fn(async () => true), request: vi.fn(async () => {}) });
   const T0 = 1_800_000_000_000;
