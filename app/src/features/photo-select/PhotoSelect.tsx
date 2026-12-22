@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { Badge, Button, DISCLAIMER, Header, IconTile, Screen, useToast } from '../../components/ui';
-import { findPreset, specOf, type AppPreset } from '../../data/catalog';
+import { findPreset, presetSubtitle, specOf, type AppPreset } from '../../data/catalog';
 import { ID_SAMPLES, OTHER_SAMPLES, loadSampleBlob, type Sample } from '../../data/samples';
 import { pickImage } from '../../platform/image-picker';
+import { logMetric } from '../../platform/toss';
 import { useApp } from '../../state/AppState';
 import { decodeErrorMessage } from '../messages';
 
@@ -69,7 +70,9 @@ export function PhotoSelect() {
         setError(`${formatBytes(MAX_INPUT_BYTES)}보다 큰 사진은 처리할 수 없어요.`);
         return;
       }
-      await afterLoad(loadPhoto(r.blob, r.name, r.via));
+      const loading = loadPhoto(r.blob, r.name, r.via);
+      void loading.then((x) => (x.ok ? logMetric('photo_loaded') : undefined));
+      await afterLoad(loading);
     } finally {
       setBusy(false);
     }
@@ -104,7 +107,7 @@ export function PhotoSelect() {
           </button>
         }
       />
-      <SpecCard preset={preset} />
+      <p className="spec-brief">{presetSubtitle(preset)}</p>
 
       {session.source ? (
         <div className="current-photo">
@@ -128,6 +131,8 @@ export function PhotoSelect() {
           <Icon name="album" size={20} /> {session.source ? '다른 사진 선택' : '앨범에서 사진 선택'}
         </Button>
       </div>
+
+      <SpecCard preset={preset} />
 
       <div className="section-head">
         <h2>예시 사진으로 해보기</h2>

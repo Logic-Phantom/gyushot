@@ -43,7 +43,7 @@ export function Result() {
 
   return (
     <Screen className="result">
-      <Header back onBack={() => navigate('/export')} />
+      <Header back onBack={() => navigate(-1)} />
       <div className="result__hero">
         {ok ? (
           <div className="check-badge" aria-hidden>

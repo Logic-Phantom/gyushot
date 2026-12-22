@@ -58,3 +58,12 @@ Fixture는 `scripts/make-test-fixtures.py`로 만든 합성 이미지(개인정�
 - **실제 파일 선택(<input type=file>)·HEIC 입력**: 미실행. 예시 사진 경로로만 확인.
 - **EXIF Orientation 실제 사진의 브라우저 디코딩**: 바이트 판독만 단위 테스트, 렌더 결과 미확인.
 - **샌드박스 앱**: SDK 3.x는 제공하지 않음(devtools로 대체). **QR(실제 토스 앱)**: 미확인. **토스 iOS / Android**: 미확인(앨범 선택, 권한 거부, 저장 위치, 한글 파일명, 대용량, 제스처 충돌, Safe Area).
+
+## 2026-12-22 실행 결과 (이대로 변환하기)
+
+| 항목 | 결과 |
+|---|---|
+| `npm run check`(typecheck·테스트·presets:validate·build) | 통과. image-core 57/57, app 20/20 |
+| `npm run build:ait` | `app/gyushot.ait` 생성 |
+| 360px 브라우저: 규격 → 예시 사진 → 이대로 변환하기 → 결과 413×531 → 뒤로 → 세부 설정 → 변환 | 통과, 콘솔 오류 없음 |
+| 토스앱 실기기 앨범 선택·저장, 새 이벤트 수집 | 미확인 |

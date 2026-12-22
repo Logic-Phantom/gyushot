@@ -1,15 +1,15 @@
-// 세부 설정(시안 5번 화면) + 변환 중 화면(시안 6번).
+// 세부 설정(시안 5번 화면). 변환 실행과 변환 중 화면은 features/convert가 맡는다.
 // 예상 결과는 지정 품질로 실제 한 번 인코딩해 잰 값이다(추정식 아님).
 import { formatBytes, formatLabel, kbToBytes, type OutputFormat } from '@gyushot/image-core';
-import { canEncode, convert, estimateBytes, type Stage } from '@gyushot/image-core/browser';
+import { canEncode, estimateBytes } from '@gyushot/image-core/browser';
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import { Button, Header, Screen, Segmented, Toggle } from '../../components/ui';
-import { logEvent } from '../../platform/diagnostics';
-import { hasContentRules, isPrint, outputFileName, specOf } from '../../data/catalog';
+import { isPrint, specOf } from '../../data/catalog';
 import { defaultSettings, useApp, type ExportSettings as Settings } from '../../state/AppState';
-import { extensionOf } from '@gyushot/image-core';
+import { ConvertingOverlay } from '../convert/ConvertingOverlay';
+import { useConvert } from '../convert/useConvert';
 
 const ALL_FORMATS: OutputFormat[] = ['image/jpeg', 'image/png', 'image/webp'];
 const BACKGROUNDS = [
@@ -19,13 +19,11 @@ const BACKGROUNDS = [
 ];
 
 export function ExportSettings() {
-  const navigate = useNavigate();
-  const { session, preset, setSettings, setResult, addRecent, loadPhoto } = useApp();
+  const { session, preset, setSettings, loadPhoto } = useApp();
   const [support, setSupport] = useState<Record<OutputFormat, boolean> | null>(null);
   const [estimate, setEstimate] = useState<number | null>(null);
   const [maxInput, setMaxInput] = useState<string | null>(null);
-  const [stage, setStage] = useState<Stage | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { run, stage, error, clearError } = useConvert();
   const estimateSeq = useRef(0);
 
   useEffect(() => {
@@ -59,7 +57,7 @@ export function ExportSettings() {
   if (!session.source) return <Navigate to={`/preset/${encodeURIComponent(preset.key)}`} replace />;
 
   const update = (patch: Partial<Settings>) => {
-    setError(null);
+    clearError();
     setSettings({ ...settings, ...patch });
   };
   const presetMax = spec.maxBytes;
@@ -76,58 +74,6 @@ export function ExportSettings() {
       // 공식 상한보다 크게는 못 올린다(낮추는 것만 가능)
       update({ maxBytes: presetMax != null ? Math.min(bytes, presetMax) : bytes });
     }
-  };
-
-  const run = async () => {
-    setError(null);
-    const started = performance.now();
-    setStage('render');
-    const r = await convert(source.decoded, {
-      output: { width: spec.widthPx, height: spec.heightPx },
-      mode: settings.cropMode,
-      edit: session.edit,
-      background: settings.format === 'image/jpeg' || settings.cropMode === 'contain' ? settings.background : null,
-      format: settings.format,
-      quality: settings.quality,
-      maxBytes: settings.maxBytes,
-      dpi: settings.writeDpi ? settings.dpi : undefined,
-      spec: { ...spec, maxBytes: settings.maxBytes ?? spec.maxBytes },
-      hasContentRules: hasContentRules(preset),
-      onStage: setStage,
-    });
-    // 단계 표시가 너무 빨리 지나가지 않게 최소 0.9초 유지
-    const wait = 900 - (performance.now() - started);
-    if (wait > 0) await new Promise((res) => setTimeout(res, wait));
-    setStage(null);
-    logEvent('convert', r.ok
-      ? `${r.inspected.width}×${r.inspected.height} ${r.inspected.format} ${r.inspected.bytes} bytes · 품질 ${r.quality ?? '-'} · ${r.attempts}회 · ${r.elapsedMs}ms · ${r.report.status}`
-      : `실패 ${r.reason}`);
-    if (!r.ok) {
-      if (r.reason === 'too-large') {
-        setError(
-          lossy
-            ? `품질을 최저(40%)까지 낮춰도 ${formatBytes(r.smallestBytes)}라서 ${formatBytes(settings.maxBytes!)} 이하로 맞출 수 없어요. 단순한 배경의 사진을 쓰거나 용량 상한을 확인해 주세요.`
-            : `PNG는 무손실이라 ${formatBytes(r.smallestBytes)}보다 줄일 수 없어요. JPG로 바꿔 보세요.`,
-        );
-      } else if (r.reason === 'format-unsupported') {
-        setError(`이 기기 브라우저는 ${formatLabel(settings.format)} 파일을 만들 수 없어요. 다른 형식을 골라 주세요.`);
-      } else {
-        setError('변환하지 못했어요. 사진이 너무 크거나 기기 메모리가 부족할 수 있어요. 원본은 그대로예요.');
-      }
-      return;
-    }
-    const fileName = outputFileName(preset, r.inspected.width, r.inspected.height, extensionOf(settings.format));
-    setResult({ blob: r.blob, inspected: r.inspected, report: r.report, quality: r.quality, attempts: r.attempts, elapsedMs: r.elapsedMs, fileName });
-    void addRecent({
-      presetKey: preset.key,
-      presetName: preset.name,
-      width: r.inspected.width,
-      height: r.inspected.height,
-      bytes: r.inspected.bytes,
-      format: formatLabel(settings.format),
-      at: new Date().toISOString(),
-    });
-    navigate('/result');
   };
 
   const exceeds = estimate != null && settings.maxBytes != null && estimate > settings.maxBytes;
@@ -250,34 +196,5 @@ export function ExportSettings() {
 
       {stage ? <ConvertingOverlay stage={stage} /> : null}
     </Screen>
-  );
-}
-
-const STEPS: { stage: Stage; label: string }[] = [
-  { stage: 'render', label: '규격 적용 중' },
-  { stage: 'compress', label: '용량 압축 중' },
-  { stage: 'verify', label: '최종 확인 중' },
-];
-
-function ConvertingOverlay({ stage }: { stage: Stage }) {
-  const idx = STEPS.findIndex((s) => s.stage === stage);
-  return (
-    <div className="overlay" role="alertdialog" aria-modal aria-label="사진 변환 중">
-      <div className="overlay__card">
-        <div className="spinner-ring" aria-hidden>
-          <Icon name="sparkle" size={30} />
-        </div>
-        <h2>사진을 변환하고 있어요!</h2>
-        <p>잠시만 기다려주세요</p>
-        <ul className="steps">
-          {STEPS.map((s, i) => (
-            <li key={s.stage} className={i < idx ? 'is-done' : i === idx ? 'is-active' : ''}>
-              <span className="steps__dot"><Icon name="check" size={14} strokeWidth={3} /></span>
-              {s.label}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
   );
 }

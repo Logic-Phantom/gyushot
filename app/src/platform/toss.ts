@@ -36,7 +36,7 @@ export async function sdk() {
 }
 
 /** 핵심 지표용 이벤트. 이름만 보낸다(입력값·위치·사진 정보는 넣지 않음). */
-export type MetricEvent = 'photo_saved';
+export type MetricEvent = 'photo_loaded' | 'photo_converted' | 'photo_saved';
 
 /** 토스 밖이거나 실패해도 앱 동작에 영향을 주지 않는다. */
 export async function logMetric(name: MetricEvent): Promise<void> {
